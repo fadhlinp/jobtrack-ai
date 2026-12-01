@@ -1,7 +1,10 @@
 # JobTrack AI
 
 Job application tracker with AI features (CV-to-job matching, cover letter drafts,
-interview prep). Learning project: built from scratch to production by one developer.
+interview prep). Built by one developer.
+
+**Main goal: learn Flutter and Go.** The product is the vehicle for learning. Next.js web
+is low priority (I already know React/Next.js).
 
 ## About me
 - 5+ years React Native, comfortable with React and Next.js
@@ -21,6 +24,21 @@ interview prep). Learning project: built from scratch to production by one devel
 - Mobile: Flutter, Riverpod, go_router
 - AI: LLM API, pgvector for embeddings (RAG)
 - CI/CD: GitHub Actions; web on Vercel; API in Docker
+
+## Priorities
+1. **Flutter mobile** (`apps/mobile`) first. Until the API exists, use mock/fake data
+   shaped exactly like `openapi.yaml` (behind a repository interface, so swapping to the
+   real API later changes only the data layer).
+2. **Go API** (`apps/api`) next, implementing `openapi.yaml`; then point the app at it.
+3. Later / optional: Next.js web, CI/CD, AI features (pgvector).
+
+## Learning workflow
+- For each step: explain the concept and WHY first, then I write the code myself.
+- Then review my code: point out bugs and non-idiomatic Flutter/Go, don't rewrite it
+  unless I ask.
+- Record useful Q&A in `docs/learning/` (Bahasa Indonesia).
+- Current progress/next step is not kept here: it lives in the work-position memory
+  (loaded via `CLAUDE.local.md`). `/merged` updates it.
 
 ## How to work with me
 - In `apps/api` and `apps/mobile`: explain the approach and WHY before writing code.
