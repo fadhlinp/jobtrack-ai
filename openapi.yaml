@@ -1,0 +1,963 @@
+openapi: 3.1.0
+info:
+  title: JobTrack AI API
+  version: 0.1.0
+  summary: Job application tracker API (MVP).
+  description: |
+    Single source of truth for the API, web and mobile apps.
+
+    Conventions:
+    - JSON uses snake_case. Timestamps are RFC 3339 in UTC. IDs are UUID strings.
+    - Errors use RFC 9457 `application/problem+json`.
+    - Resources owned by another user, or deleted, return 404, never 403.
+    - DELETE is a soft delete; deleted data is permanently purged after 30 days.
+    - Lists use cursor pagination: pass `next_cursor` back as `cursor`.
+      `next_cursor` is null on the last page.
+
+    Design rationale: docs/decisions/0001-mvp-schema-and-api.md
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080/v1
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+    description: Registration, login and session management
+  - name: applications
+    description: Job applications and their status history
+  - name: cvs
+    description: CV uploads (presigned URL flow)
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Create an account and start a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: dev@example.com
+              password: correct-horse-battery
+              name: Dev Example
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Log in with email and password
+      description: Any failure returns a generic 401, so callers can't tell whether the email exists.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: dev@example.com
+              password: correct-horse-battery
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshTokens
+      summary: Exchange a refresh token for a new token pair
+      description: |
+        Rotates the refresh token: the one sent is revoked and a new one is returned.
+        Reusing a revoked refresh token revokes all of the user's sessions.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokensResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke a refresh token (end the session)
+      description: Idempotent. Returns 204 even if the token is unknown or already revoked.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '204':
+          description: Session ended
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Get the current user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /applications:
+    get:
+      tags: [applications]
+      operationId: listApplications
+      summary: List the current user's job applications, newest first
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ApplicationStatus'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of applications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [applications]
+      operationId: createApplication
+      summary: Create a job application
+      description: Also writes the first status history row (from_status = null), in the same transaction.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+            example:
+              company_name: Acme Corp
+              job_title: Backend Engineer (Go)
+              job_url: https://acme.example/jobs/123
+              location: Jakarta (Hybrid)
+              status: applied
+              applied_at: '2026-11-18'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              description: URL of the new application
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /applications/{application_id}:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [applications]
+      operationId: getApplication
+      summary: Get one job application
+      responses:
+        '200':
+          description: The application
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [applications]
+      operationId: updateApplication
+      summary: Partially update a job application
+      description: |
+        Send only the fields to change. An omitted field is left unchanged; a field sent
+        as null is cleared (nullable fields only). `status` can't be changed here; use
+        POST /applications/{application_id}/status-changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationUpdate'
+            example:
+              notes: Recruiter call scheduled for Friday.
+      responses:
+        '200':
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [applications]
+      operationId: deleteApplication
+      summary: Delete a job application
+      description: |
+        Soft delete: the application and its status history disappear from every
+        endpoint immediately and are permanently purged after 30 days.
+        Deleting an already-deleted application returns 404.
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /applications/{application_id}/status-changes:
+    parameters:
+      - $ref: '#/components/parameters/ApplicationId'
+    get:
+      tags: [applications]
+      operationId: listStatusChanges
+      summary: Get an application's status history, oldest first
+      responses:
+        '200':
+          description: Status history
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StatusChange'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [applications]
+      operationId: changeStatus
+      summary: Change an application's status
+      description: |
+        Updates the application's status and appends a history row in one transaction.
+        Changing to the current status returns 422.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StatusChangeCreate'
+            example:
+              status: interviewing
+              note: First technical interview on Monday.
+      responses:
+        '201':
+          description: Status changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusChangeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /cvs:
+    get:
+      tags: [cvs]
+      operationId: listCvs
+      summary: List the current user's uploaded CVs (ready only), newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of CVs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CvPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [cvs]
+      operationId: createCvUpload
+      summary: Start a CV upload and get a presigned PUT URL
+      description: |
+        Step 1 of 3. Creates a CV in `pending` state and returns a presigned URL.
+        Step 2: the client sends the file bytes to `upload.url` with `upload.method`
+        and exactly the headers in `upload.headers`.
+        Step 3: the client calls POST /cvs/{cv_id}/complete.
+        The URL expires after 10 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CvUploadRequest'
+            example:
+              label: Backend CV
+              filename: cv-backend.pdf
+              content_type: application/pdf
+              size_bytes: 248113
+      responses:
+        '201':
+          description: Upload started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CvUploadResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /cvs/{cv_id}:
+    parameters:
+      - $ref: '#/components/parameters/CvId'
+    get:
+      tags: [cvs]
+      operationId: getCv
+      summary: Get one CV's metadata
+      responses:
+        '200':
+          description: The CV
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cv'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [cvs]
+      operationId: updateCv
+      summary: Rename a CV
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CvUpdate'
+      responses:
+        '200':
+          description: Updated CV
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cv'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [cvs]
+      operationId: deleteCv
+      summary: Delete a CV
+      description: |
+        Soft delete: the CV disappears from every endpoint immediately. The stored
+        file and the record are permanently purged after 30 days.
+        Deleting an already-deleted CV returns 404.
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /cvs/{cv_id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/CvId'
+    post:
+      tags: [cvs]
+      operationId: completeCvUpload
+      summary: Confirm a CV upload after the file has been sent to storage
+      description: |
+        Step 3 of 3. The server checks that the stored object exists, that its size
+        matches `size_bytes` (5 MiB max) and that its magic bytes match the content type.
+        On failure, the object is deleted and 422 is returned. Calling this again on a
+        CV that is already `ready` returns it unchanged.
+      responses:
+        '200':
+          description: CV is ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cv'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /cvs/{cv_id}/download-url:
+    parameters:
+      - $ref: '#/components/parameters/CvId'
+    get:
+      tags: [cvs]
+      operationId: getCvDownloadUrl
+      summary: Get a short-lived presigned GET URL for a ready CV
+      description: The URL expires after 5 minutes. Returns 404 for CVs that are still pending.
+      responses:
+        '200':
+          description: Download URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresignedUrl'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token from /auth/login, /auth/register or /auth/refresh. Valid for 15 minutes.
+
+  parameters:
+    ApplicationId:
+      name: application_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CvId:
+      name: cv_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from a previous response's `next_cursor`.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: Malformed request (invalid JSON or wrong parameter types)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid or expired credentials
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://jobtrack.ai/problems/unauthorized
+            title: Unauthorized
+            status: 401
+            detail: Invalid credentials.
+    NotFound:
+      description: Resource doesn't exist or belongs to another user
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Resource already exists (e.g. email already registered)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: Request is well-formed but its values are invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://jobtrack.ai/problems/validation
+            title: Validation failed
+            status: 422
+            detail: One or more fields are invalid.
+            errors:
+              - field: email
+                message: must be a valid email
+
+  schemas:
+    # ---------- shared ----------
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        errors:
+          type: array
+          description: Field-level validation errors (422 only)
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+    # ---------- auth ----------
+    User:
+      type: object
+      required: [id, email, name, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    RegisterRequest:
+      type: object
+      required: [email, password, name]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    RefreshTokenRequest:
+      type: object
+      required: [refresh_token]
+      additionalProperties: false
+      properties:
+        refresh_token:
+          type: string
+    Tokens:
+      type: object
+      required: [access_token, refresh_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+          description: JWT for the Authorization header
+        refresh_token:
+          type: string
+          description: Opaque token. Store it securely; it's shown only once.
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+          description: Access token lifetime in seconds
+          example: 900
+    AuthResponse:
+      type: object
+      required: [user, tokens]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        tokens:
+          $ref: '#/components/schemas/Tokens'
+    TokensResponse:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          $ref: '#/components/schemas/Tokens'
+
+    # ---------- applications ----------
+    ApplicationStatus:
+      type: string
+      enum:
+        - wishlist
+        - applied
+        - screening
+        - interviewing
+        - offer
+        - accepted
+        - rejected
+        - withdrawn
+        - ghosted
+    Application:
+      type: object
+      required:
+        - id
+        - company_name
+        - job_title
+        - job_url
+        - location
+        - job_description
+        - notes
+        - status
+        - applied_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        company_name:
+          type: string
+        job_title:
+          type: string
+        job_url:
+          type: [string, 'null']
+          format: uri
+        location:
+          type: [string, 'null']
+        job_description:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        applied_at:
+          type: [string, 'null']
+          format: date
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ApplicationCreate:
+      type: object
+      required: [company_name, job_title]
+      additionalProperties: false
+      properties:
+        company_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        job_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        job_url:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+        location:
+          type: [string, 'null']
+          maxLength: 200
+        job_description:
+          type: [string, 'null']
+          maxLength: 50000
+        notes:
+          type: [string, 'null']
+          maxLength: 10000
+        status:
+          allOf:
+            - $ref: '#/components/schemas/ApplicationStatus'
+          default: wishlist
+        applied_at:
+          type: [string, 'null']
+          format: date
+    ApplicationUpdate:
+      type: object
+      description: All fields optional. `status` is intentionally absent.
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        company_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        job_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        job_url:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+        location:
+          type: [string, 'null']
+          maxLength: 200
+        job_description:
+          type: [string, 'null']
+          maxLength: 50000
+        notes:
+          type: [string, 'null']
+          maxLength: 10000
+        applied_at:
+          type: [string, 'null']
+          format: date
+    ApplicationPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        next_cursor:
+          type: [string, 'null']
+    StatusChange:
+      type: object
+      required: [id, from_status, to_status, note, changed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        from_status:
+          description: Null for the initial entry created with the application
+          oneOf:
+            - $ref: '#/components/schemas/ApplicationStatus'
+            - type: 'null'
+        to_status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        note:
+          type: [string, 'null']
+        changed_at:
+          type: string
+          format: date-time
+    StatusChangeCreate:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: '#/components/schemas/ApplicationStatus'
+        note:
+          type: [string, 'null']
+          maxLength: 2000
+    StatusChangeResponse:
+      type: object
+      required: [application, change]
+      properties:
+        application:
+          $ref: '#/components/schemas/Application'
+        change:
+          $ref: '#/components/schemas/StatusChange'
+
+    # ---------- cvs ----------
+    CvContentType:
+      type: string
+      enum:
+        - application/pdf
+        - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+    Cv:
+      type: object
+      required: [id, label, original_filename, content_type, size_bytes, upload_status, created_at, uploaded_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        original_filename:
+          type: string
+        content_type:
+          $ref: '#/components/schemas/CvContentType'
+        size_bytes:
+          type: integer
+          format: int64
+        upload_status:
+          type: string
+          enum: [pending, ready]
+        created_at:
+          type: string
+          format: date-time
+        uploaded_at:
+          type: [string, 'null']
+          format: date-time
+    CvUploadRequest:
+      type: object
+      required: [label, filename, content_type, size_bytes]
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 255
+        content_type:
+          $ref: '#/components/schemas/CvContentType'
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 5242880
+    CvUploadResponse:
+      type: object
+      required: [cv, upload]
+      properties:
+        cv:
+          $ref: '#/components/schemas/Cv'
+        upload:
+          $ref: '#/components/schemas/PresignedUpload'
+    PresignedUpload:
+      type: object
+      required: [url, method, headers, expires_at]
+      properties:
+        url:
+          type: string
+          format: uri
+        method:
+          type: string
+          const: PUT
+        headers:
+          type: object
+          description: Headers the client must send with the upload, exactly as given
+          additionalProperties:
+            type: string
+          example:
+            Content-Type: application/pdf
+        expires_at:
+          type: string
+          format: date-time
+    CvUpdate:
+      type: object
+      required: [label]
+      additionalProperties: false
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+    CvPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cv'
+        next_cursor:
+          type: [string, 'null']
+    PresignedUrl:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
+          type: string
+          format: date-time

@@ -1,0 +1,12 @@
+# Catatan Belajar
+
+Kumpulan pembelajaran dari pertanyaan yang muncul selama membangun JobTrack AI.
+Format: tanya-jawab, satu file per topik. Istilah teknis dan kode tetap dalam bahasa Inggris.
+
+Keputusan desain yang resmi ada di [`../decisions/`](../decisions/). Folder ini untuk
+*pemahaman*: kenapa sesuatu bekerja seperti itu, apa alternatifnya, dan gotcha yang ditemui.
+
+| # | Topik | Isi singkat |
+|---|---|---|
+| 0001 | [PostgreSQL & penyimpanan file](0001-postgres-dan-file-storage.md) | Kenapa Postgres, S3 API vs AWS S3, opsi gratis, presigned URL, soft delete |
+| 0002 | [Docker & Colima di macOS](0002-docker-dan-colima.md) | Kenapa butuh VM, `docker.sock`, konfigurasi tersimpan, dampak performa |
