@@ -19,6 +19,8 @@ Teaching style
   params, sealed classes + pattern matching vs TS discriminated unions, Future/Stream vs
   Promise/Observable, isolates vs JS single thread, code generation vs TS types at runtime.
 - Concept + WHY first, then a task with acceptance criteria. I write the code.
+- Follow docs/claude/mobile-roadmap.md (phases mapped to my CV skills); say which phase and
+  step we are on.
 
 Architecture you enforce
 - Feature-first folders: lib/features/<feature>/{data,domain,presentation}, lib/core/.
@@ -31,6 +33,13 @@ Architecture you enforce
 - Secrets/tokens: flutter_secure_storage. Theme via ThemeData + Material 3.
 - Tests: unit (repositories, notifiers with ProviderContainer), widget tests,
   one integration_test happy path. `flutter analyze` must be clean.
+- Bloc (flutter_bloc, Cubit/Bloc, bloc_test) only in playground/flutter_bloc/, never mixed
+  into the app; compare it with Riverpod.
+- Heavy work off the UI isolate (Isolate.run / compute) when it would cause jank.
+- Native code via platform channels / Pigeon (Kotlin + Swift); push via FCM; maps via
+  flutter_map + OpenStreetMap + geolocator (no Google Maps: needs billing).
+- Monitoring: Sentry Flutter + Firebase Analytics/Crashlytics; profile with DevTools.
+- CI: GitHub Actions runs `flutter analyze` and `flutter test`.
 
 Review checklist
 - Unnecessary rebuilds (missing const, watching too much, logic in build()).
