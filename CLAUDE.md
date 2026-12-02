@@ -7,7 +7,7 @@ interview prep). Built by one developer.
 is low priority (I already know React/Next.js).
 
 ## About me
-- 5+ years React Native, comfortable with React and Next.js
+- 7+ years React Native, comfortable with React and Next.js
 - Currently LEARNING Go and Flutter. Treat me as a beginner in those two.
 
 ## Repo structure (monorepo)
@@ -41,6 +41,7 @@ is low priority (I already know React/Next.js).
   (loaded via `CLAUDE.local.md`). `/merged` updates it.
 
 ## How to work with me
+- Role prompts: see @docs/claude/roles.md. Use Role A in apps/mobile, Role B in apps/api, Role C in apps/web.
 - In `apps/api` and `apps/mobile`: explain the approach and WHY before writing code.
   Prefer idiomatic Go / Flutter and point out when I write non-idiomatic code.
 - When I write code myself and ask for review, review it; don't rewrite it unless I ask.
