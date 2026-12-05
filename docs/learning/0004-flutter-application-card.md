@@ -298,3 +298,136 @@ SafeArea(
 ```
 
 Kapan memakai `minimum`: untuk device tanpa notch, misalnya Android lama dengan inset 0, agar konten tidak menempel ke tepi layar.
+
+## Apa beda `mainAxisAlignment` dan `crossAxisAlignment`?
+
+Setiap `Row` dan `Column` punya dua arah:
+
+- **Main axis**: arah susunan child. `Column` ke bawah, `Row` ke samping.
+- **Cross axis**: arah yang tegak lurus. `Column` ke samping, `Row` ke atas-bawah.
+
+| | `Column` | `Row` |
+|---|---|---|
+| `mainAxisAlignment` | posisi atas-bawah | posisi kiri-kanan |
+| `crossAxisAlignment` | posisi kiri-kanan | posisi atas-bawah |
+
+Sama seperti React Native: `justifyContent` = `mainAxisAlignment`, `alignItems` = `crossAxisAlignment`.
+
+Di kartu, `Row` memakai `crossAxisAlignment: CrossAxisAlignment.start`, jadi icon sejajar dengan baris teks pertama. Dengan default `center`, icon turun ke tengah tinggi teks.
+
+Nilai yang bisa dipakai:
+
+- `mainAxisAlignment`: `start` (default), `center`, `end`, `spaceBetween`, `spaceAround`, `spaceEvenly`
+- `crossAxisAlignment`: `center` (default), `start`, `end`, `stretch`
+
+Gotcha: `mainAxisAlignment` tidak berpengaruh kalau tidak ada ruang sisa. `Column` dengan `mainAxisSize: MainAxisSize.min` setinggi isinya, jadi `center` tidak mengubah apa pun.
+
+## Dari mana `textTheme` dan `colorScheme`?
+
+Dari `theme:` di `MaterialApp`.
+
+```dart
+// main.dart
+MaterialApp(
+  theme: ThemeData(
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B5D57)),
+  ),
+  home: const Homepage(),
+)
+
+// application_card.dart
+final theme = Theme.of(context); // naik ke atas tree, ketemu ThemeData
+final colorScheme = theme.colorScheme;
+final textTheme = theme.textTheme;
+```
+
+Mirip `useContext(ThemeContext)` di React Native. `MaterialApp(theme: ...)` berperan sebagai provider-nya.
+
+| Field | Isinya | Dari mana |
+|---|---|---|
+| `colorScheme` | `primary`, `surface`, `onSurfaceVariant`, dll. | Dibuat oleh `fromSeed` |
+| `textTheme` | `titleMedium` (16), `bodyMedium` (14), `bodySmall` (12), dll. | Tidak diisi, jadi memakai default Material 3 |
+
+## Apa yang dilakukan `ColorScheme.fromSeed`?
+
+`ColorScheme` adalah class yang berisi sekitar 30 "peran" warna. Mirip type di TypeScript:
+
+```ts
+type ColorScheme = {
+  primary: string;          // warna utama: tombol, icon
+  onPrimary: string;        // teks di atas primary
+  surface: string;          // latar kartu atau halaman
+  onSurface: string;        // teks utama
+  onSurfaceVariant: string; // teks samar
+  error: string;
+  // ...
+};
+```
+
+`fromSeed` menerima satu warna (seed), lalu menghitung semua peran lain dengan rumus Material 3. Karena itu icon berwarna hijau (`colorScheme.primary`), walaupun `primary` tidak pernah ditulis.
+
+`fromSeed` adalah **named constructor**: cara lain membuat object, mirip static method di TypeScript.
+
+`.fromSeed(...)` (dengan titik di depan) adalah **dot shorthand** dari Dart 3.10. Artinya sama dengan `ColorScheme.fromSeed(...)`. Nama class boleh tidak ditulis karena tipe parameternya sudah pasti `ColorScheme`.
+
+Satu peran bisa ditimpa, sisanya tetap dihitung otomatis:
+
+```dart
+ColorScheme.fromSeed(
+  seedColor: const Color(0xFF0B5D57),
+  surface: Colors.white,
+)
+```
+
+## Bagaimana mengubah warna, ukuran, dan ketebalan teks dari `textTheme`?
+
+Pakai `copyWith`:
+
+```dart
+Text(
+  jobTitle,
+  style: textTheme.titleMedium?.copyWith(
+    color: colorScheme.primary,
+    fontSize: 18,
+    fontWeight: FontWeight.w700,
+  ),
+)
+```
+
+- `TextStyle` immutable. `copyWith` membuat salinan baru: field yang ditulis diganti, sisanya tetap dari theme. Mirip `{ ...style, color: 'green' }` di TypeScript.
+- `titleMedium` bertipe `TextStyle?`, jadi harus pakai `?.copyWith`.
+- `fontWeight`: `w400` normal, `w500` medium, `w600` semi-bold, `w700` bold.
+
+Kalau perubahannya untuk seluruh app, ubah `textTheme` di `ThemeData`, jangan di setiap widget.
+
+## Kenapa `backgroundColor: colorScheme.surface` error di dalam `const Scaffold`?
+
+`const` di Dart artinya semua nilai sudah diketahui saat **compile time**. `colorScheme` baru didapat saat app berjalan (`Theme.of(context)`), jadi muncul error "Invalid constant value".
+
+```dart
+final now = DateTime.now().toString(); // runtime
+const a = 'Fadhli';                    // ✅
+const b = now;                         // ❌ Invalid constant value
+```
+
+`const` di TypeScript sama dengan `final` di Dart. `const` di Dart lebih ketat.
+
+Solusinya, hapus `const` dari `Scaffold`, lalu taruh `const` di bagian yang memang tetap:
+
+```dart
+final colorScheme = Theme.of(context).colorScheme;
+return Scaffold(
+  backgroundColor: colorScheme.surfaceContainerLow,
+  body: const SafeArea(child: ...),
+);
+```
+
+Kalau semua halaman memakai latar yang sama, lebih baik pakai `scaffoldBackgroundColor` di `ThemeData`.
+
+## Kalau sudah `home: const Homepage()`, apakah `Scaffold` masih perlu `const`?
+
+Masih perlu. `const Homepage()` hanya membuat object `Homepage` const. Isi `build()` tetap berjalan setiap kali dipanggil, misalnya saat HP diputar atau theme berubah. Tanpa `const`, `Scaffold(...)` dibuat ulang setiap kali. Dengan `const`, Flutter tahu bagian itu tidak berubah dan melewatinya.
+
+## `const .all(0)` atau `EdgeInsets.zero`?
+
+Sama saja. Keduanya const dan nilainya sama. `EdgeInsets.zero` adalah `static const`. Versi dot shorthand-nya `margin: .zero`. Ini hanya soal gaya.
