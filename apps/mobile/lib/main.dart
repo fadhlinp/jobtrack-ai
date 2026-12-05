@@ -24,13 +24,20 @@ class MyApp extends StatelessWidget {
 
 class Homepage extends StatelessWidget {
   const Homepage({super.key});
+
   @override
   Widget build(BuildContext context) {
-    final application = mockApplications.first;
+    final applications = mockApplications;
+
     return Scaffold(
       body: SafeArea(
-        minimum: EdgeInsets.all(16),
-        child: ApplicationCard(jobApplication: application),
+        child: ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: applications.length,
+          itemBuilder: (context, index) =>
+              ApplicationCard(jobApplication: applications[index]),
+          separatorBuilder: (context, index) => const SizedBox(height: 8),
+        ),
       ),
     );
   }
