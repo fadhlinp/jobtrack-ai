@@ -1,8 +1,5 @@
 class JobApplication {
-  JobApplication({
-    required this.company,
-    this.interviewDate
-  });
+  JobApplication({required this.company, this.interviewDate});
 
   final String company;
   String? interviewDate;

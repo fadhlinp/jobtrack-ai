@@ -1,4 +1,3 @@
-
 import 'package:null_safety/null_assertion.dart';
 import 'package:test/test.dart';
 
@@ -20,10 +19,7 @@ void main() {
       String? value;
 
       // Act & Assert
-      expect(
-        () => unsafeLength(value),
-        throwsA(isA<TypeError>()),
-      );
+      expect(() => unsafeLength(value), throwsA(isA<TypeError>()));
     });
   });
 

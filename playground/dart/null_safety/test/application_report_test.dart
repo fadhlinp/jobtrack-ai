@@ -1,4 +1,3 @@
-
 import 'package:null_safety/application_report.dart';
 import 'package:test/test.dart';
 
@@ -60,31 +59,25 @@ void main() {
       expect(report.startedAt, '09:00');
     });
 
-test('should throw LateInitializationError when startedAt is accessed before start', () {
-  // Arrange
-  final report = ApplicationReport();
+    test('should throw LateInitializationError when startedAt is accessed before start', () {
+      // Arrange
+      final report = ApplicationReport();
 
-  // Act & Assert
-  expect(
-    () => report.startedAt,
-    throwsA(isA<Error>()),
-  );
-});
+      // Act & Assert
+      expect(() => report.startedAt, throwsA(isA<Error>()));
+    });
 
     test('should throw LateInitializationError when start is called twice', () {
-  // Arrange
-  final report = ApplicationReport();
+      // Arrange
+      final report = ApplicationReport();
 
-  // Act
-  report.start('09:00');
+      // Act
+      report.start('09:00');
 
-  // Assertdart analyze
-  expect(
-    () => report.start('10:00'),
-    throwsA(isA<Error>()),
-  );
+      // Assertdart analyze
+      expect(() => report.start('10:00'), throwsA(isA<Error>()));
 
-  expect(report.startedAt, '09:00');
-});
+      expect(report.startedAt, '09:00');
+    });
   });
 }

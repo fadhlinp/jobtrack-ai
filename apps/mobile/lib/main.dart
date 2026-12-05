@@ -1,3 +1,4 @@
+import 'package:jobtrack/features/applications/presentation/application_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -12,10 +13,27 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'JobTrack',
       theme: ThemeData(
-        colorScheme: .fromSeed(seedColor: const Color(0xFF0B5D57)),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B5D57)),
         scaffoldBackgroundColor: const Color(0xFFF1F4F6),
       ),
-      home: const Scaffold(body: SafeArea(child: Text('JobTrack'))),
+      home: const Homepage(),
+    );
+  }
+}
+
+class Homepage extends StatelessWidget {
+  const Homepage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: SafeArea(
+        minimum: EdgeInsets.all(16),
+        child: ApplicationCard(
+          companyName: 'Google',
+          jobTitle: 'Software Engineer',
+        ),
+      ),
     );
   }
 }

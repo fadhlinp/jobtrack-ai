@@ -13,7 +13,7 @@ void main(List<String> arguments) {
   // print(nullableNameAssigned?.length ?? 0);
   nullableNameAssigned ??= 'AA';
   // print(nullableNameAssigned?.length ?? 0);
-  
-  print(displayName('Fadhli','Fad'));
+
+  print(displayName('Fadhli', 'Fad'));
   print(salaryLabel(currency: 'IDR', max: 100));
 }
