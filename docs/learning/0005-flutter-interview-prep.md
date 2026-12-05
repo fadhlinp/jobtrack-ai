@@ -41,7 +41,29 @@ Ditambahkan saat langkah ini dikerjakan.
 
 ## Langkah 2: List (`ListView.builder`)
 
-Ditambahkan saat langkah ini dikerjakan.
+**Apa beda `ListView` biasa dan `ListView.builder`?**
+`ListView(children: [...])` membuat semua child sekaligus di awal. `ListView.builder` itu lazy: `itemBuilder` hanya dipanggil untuk item yang akan terlihat di layar, dan item yang sudah keluar layar dibuang. Untuk list pendek, keduanya sama saja. Untuk list panjang atau data dari API, pakai `builder`. Mirip `ScrollView` + `.map()` vs `FlatList` di React Native.
+
+**Apa fungsi `itemCount` dan `itemBuilder`?**
+`itemCount` memberi tahu jumlah item. `itemBuilder: (context, index)` dipanggil dengan `index` 0, 1, 2, ... dan mengembalikan satu widget untuk posisi itu. Tanpa `itemCount`, `ListView.builder` menganggap list-nya tak terbatas, jadi `index` terus naik sampai terjadi `RangeError`.
+
+**Bagaimana memberi jarak atau garis di antara item?**
+Pakai `ListView.separated` dengan `separatorBuilder`, misalnya `const SizedBox(height: 8)` atau `Divider()`. Separator hanya muncul di antara item, tidak di atas item pertama dan tidak di bawah item terakhir. Di `separated`, `itemCount` wajib diisi (`required`), jadi lupa mengisinya langsung jadi compile error. Mirip `ItemSeparatorComponent` di FlatList.
+
+**Kenapa `ListView` di dalam `Column` bisa error?**
+`Column` memberi child-nya tinggi yang tidak terbatas (unbounded), sedangkan `ListView` ingin setinggi mungkin. Hasilnya error "Vertical viewport was given unbounded height". Solusinya: bungkus `ListView` dengan `Expanded`, supaya tingginya sama dengan sisa ruang di `Column`. Ini contoh aturan "constraints go down" dari langkah 0.
+
+**Kenapa padding diberikan ke `ListView`, bukan ke parent-nya?**
+Kalau padding ada di parent (misalnya `SafeArea(minimum: ...)`), item yang di-scroll akan terpotong di batas padding itu, jadi terlihat seperti ada bingkai kosong. Kalau pakai `ListView(padding: ...)`, padding ikut ter-scroll dan item bisa bergerak sampai ke tepi layar.
+
+**Kenapa `const SizedBox(height: 8)` boleh `const`, tapi `ApplicationCard(jobApplication: applications[index])` tidak?**
+`const` butuh nilai yang sudah diketahui saat compile time, sebelum app jalan. Angka `8` memenuhi syarat itu. Nilai `applications[index]` baru diketahui saat runtime, karena `index` baru ada ketika `itemBuilder` dipanggil.
+
+**Kapan item di list butuh `Key`?**
+Saat item yang punya state bisa berpindah urutan, ditambah, atau dihapus (misalnya sort, filter, swipe to delete). Pakai id yang stabil, misalnya `ValueKey(application.id)`. Jangan pakai `index` sebagai key, karena `index` berubah saat urutan berubah. List kita sekarang belum butuh key karena item-nya stateless dan urutannya tetap.
+
+**Bagaimana kalau list-nya sangat panjang atau datanya per halaman (pagination)?**
+`ListView.builder` sudah lazy, jadi ribuan item tetap ringan. Untuk pagination, ambil halaman berikutnya saat user hampir sampai di bawah (lewat `ScrollController`, atau cek `index` mendekati `itemCount` di `itemBuilder`). Kalau semua item tingginya sama, `itemExtent` membuat scroll lebih efisien karena Flutter tidak perlu mengukur tiap item.
 
 ## Langkah 3: State management (Riverpod)
 
