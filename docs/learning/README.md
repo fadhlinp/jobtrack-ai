@@ -11,3 +11,5 @@ Keputusan desain yang resmi ada di [`../decisions/`](../decisions/). Folder ini 
 | 0001 | [PostgreSQL & penyimpanan file](0001-postgres-dan-file-storage.md) | Kenapa Postgres, S3 API vs AWS S3, opsi gratis, presigned URL, soft delete |
 | 0002 | [Docker & Colima di macOS](0002-docker-dan-colima.md) | Kenapa butuh VM, `docker.sock`, konfigurasi tersimpan, dampak performa |
 | 0003 | [Null safety di Dart](0003-dart-null-safety.md) | Sound vs unsound, `?`, `!`, type promotion, `late`, `required`, error import `package:` |
+| 0004 | [Widget pertama di Flutter](0004-flutter-application-card.md) | `ApplicationCard`: constructor, `build`, theme, `Row`/`Column`/`Expanded`, `copyWith`, `const`, `MainAxisSize`, warna hex |
+| 0005 | [Persiapan interview Flutter](0005-flutter-interview-prep.md) | Pertanyaan dan jawaban interview per langkah membangun app |
