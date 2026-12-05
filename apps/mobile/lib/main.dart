@@ -1,3 +1,4 @@
+import 'package:jobtrack/features/applications/data/mock_applications.dart';
 import 'package:jobtrack/features/applications/presentation/application_card.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,16 +24,13 @@ class MyApp extends StatelessWidget {
 
 class Homepage extends StatelessWidget {
   const Homepage({super.key});
-
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    final application = mockApplications.first;
+    return Scaffold(
       body: SafeArea(
         minimum: EdgeInsets.all(16),
-        child: ApplicationCard(
-          companyName: 'Google',
-          jobTitle: 'Software Engineer',
-        ),
+        child: ApplicationCard(jobApplication: application),
       ),
     );
   }

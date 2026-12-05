@@ -1,21 +1,19 @@
+import 'package:jobtrack/features/applications/domain/job_application.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ApplicationCard extends StatelessWidget {
-  const ApplicationCard({
-    super.key,
-    required this.companyName,
-    required this.jobTitle,
-    this.location,
-  });
+  const ApplicationCard({super.key, required this.jobApplication});
 
-  final String companyName;
-  final String jobTitle;
-  final String? location;
+  final JobApplication jobApplication;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+
+    final jobTitle = jobApplication.jobTitle;
+    final companyName = jobApplication.companyName;
+    final location = jobApplication.location ?? 'Lokasi belum diisi';
 
     return Card(
       color: Colors.white,
@@ -61,9 +59,11 @@ class ApplicationCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    location ?? 'Lokasi belum diisi',
+                    location,
                     style: textTheme.bodyMedium?.copyWith(
-                      fontStyle: location == null ? .italic : .normal,
+                      fontStyle: jobApplication.location == null
+                          ? .italic
+                          : .normal,
                       color: colorScheme.onSurfaceVariant,
                     ),
                     maxLines: 1,
