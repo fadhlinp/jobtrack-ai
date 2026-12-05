@@ -1,8 +1,4 @@
-String salaryLabel({
-  required String currency,
-  int? min,
-  int? max,
-}) {
+String salaryLabel({required String currency, int? min, int? max}) {
   if (max == null && min == null) {
     return 'Salary not specified';
   }
