@@ -1,4 +1,5 @@
 import 'package:jobtrack/features/applications/domain/job_application.dart';
+import 'package:jobtrack/features/applications/presentation/status_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ApplicationCard extends StatelessWidget {
@@ -14,6 +15,7 @@ class ApplicationCard extends StatelessWidget {
     final jobTitle = jobApplication.jobTitle;
     final companyName = jobApplication.companyName;
     final location = jobApplication.location ?? 'Lokasi belum diisi';
+    final status = jobApplication.status;
 
     return Card(
       color: Colors.white,
@@ -44,11 +46,21 @@ class ApplicationCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: .min,
                 children: [
-                  Text(
-                    jobTitle,
-                    style: textTheme.titleMedium?.copyWith(fontWeight: .w700),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          jobTitle,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: .w700,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StatusBadge(status: status),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(
