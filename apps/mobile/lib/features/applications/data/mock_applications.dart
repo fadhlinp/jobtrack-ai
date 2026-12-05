@@ -1,0 +1,73 @@
+import 'package:jobtrack/features/applications/domain/job_application.dart';
+
+const List<Map<String, dynamic>> _mockJson = [
+  {
+    'id': '1',
+    'job_title': 'Flutter Developer',
+    'company_name': 'Acme',
+    'location': 'Jakarta',
+    'status': 'interviewing',
+    'created_at': '2026-12-05T10:00:00Z',
+    'updated_at': '2026-12-05T11:00:00Z',
+    'job_description': null,
+    'notes': null,
+    'applied_at': '2026-12-05',
+    'job_url': null,
+  },
+  {
+    'id': '2',
+    'job_title': 'Mobile Engineer',
+    'company_name': 'Globex',
+    'location': 'Bandung',
+    'status': 'applied',
+    'created_at': '2026-12-05T12:00:00Z',
+    'updated_at': '2026-12-05T13:00:00Z',
+    'job_description': null,
+    'notes': null,
+    'applied_at': '2026-12-05',
+    'job_url': null,
+  },
+  {
+    'id': '3',
+    'job_title': 'React Native Engineer',
+    'company_name': 'Initech',
+    'location': null,
+    'status': 'screening',
+    'created_at': '2026-12-05T12:01:00Z',
+    'updated_at': '2026-12-05T13:02:00Z',
+    'job_description': null,
+    'notes': null,
+    'applied_at': '2026-12-05',
+    'job_url': null,
+  },
+  {
+    'id': '4',
+    'job_title': 'Senior Mobile Engineer',
+    'company_name': 'Umbra',
+    'location': 'Surabaya',
+    'status': 'offer',
+    'created_at': '2026-12-05T12:04:00Z',
+    'updated_at': '2026-12-05T13:05:00Z',
+    'job_description': null,
+    'notes': null,
+    'applied_at': '2026-12-05',
+    'job_url': null,
+  },
+  {
+    'id': '5',
+    'job_title': 'Full Stack Developer',
+    'company_name': 'Google',
+    'location': 'Jakarta',
+    'status': 'wishlist',
+    'applied_at': null,
+    'created_at': '2026-12-05T12:06:00Z',
+    'updated_at': '2026-12-05T13:07:00Z',
+    'job_description': null,
+    'notes': null,
+    'job_url': null,
+  },
+];
+
+final List<JobApplication> mockApplications = _mockJson
+    .map(JobApplication.fromJson)
+    .toList();
