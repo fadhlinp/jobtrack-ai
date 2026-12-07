@@ -3,9 +3,10 @@ import 'package:jobtrack/features/applications/presentation/status_badge.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ApplicationCard extends StatelessWidget {
-  const ApplicationCard({super.key, required this.jobApplication});
+  const ApplicationCard({super.key, required this.jobApplication, this.onTap});
 
   final JobApplication jobApplication;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -25,66 +26,69 @@ class ApplicationCard extends StatelessWidget {
         borderRadius: .all(Radius.circular(18)),
         side: BorderSide(color: Color(0xFFD5DDE3)),
       ),
-      child: Padding(
-        padding: const .all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              alignment: .center,
-              decoration: const BoxDecoration(
-                color: Color(0xFFDDEFEC),
-                borderRadius: .all(Radius.circular(12)),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const .all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: .center,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDDEFEC),
+                  borderRadius: .all(Radius.circular(12)),
+                ),
+                child: Icon(Icons.work_outline, color: colorScheme.primary),
               ),
-              child: Icon(Icons.work_outline, color: colorScheme.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: .min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          jobTitle,
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: .w700,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: .min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            jobTitle,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: .w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      StatusBadge(status: status),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    companyName,
-                    style: textTheme.bodyMedium?.copyWith(fontWeight: .w500),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    location,
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontStyle: jobApplication.location == null
-                          ? .italic
-                          : .normal,
-                      color: colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 8),
+                        StatusBadge(status: status),
+                      ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      companyName,
+                      style: textTheme.bodyMedium?.copyWith(fontWeight: .w500),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      location,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontStyle: jobApplication.location == null
+                            ? .italic
+                            : .normal,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

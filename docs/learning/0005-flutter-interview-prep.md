@@ -187,4 +187,80 @@ Pakai hot restart setiap kali mengubah:
 
 ## Langkah 5: Navigasi (go_router)
 
-Ditambahkan saat langkah ini dikerjakan.
+Yang dibangun:
+- `lib/router.dart` berisi `GoRouter` dengan rute `/` (list) dan rute anak `applications/:id` (detail).
+- `MaterialApp.router(routerConfig: router)`.
+- `ApplicationPage` (dulu `Homepage`) dipindah ke `presentation/applications_page.dart`.
+- `ApplicationDetailPage`, yang untuk sekarang hanya menampilkan id.
+- `ApplicationCard` menerima `onTap`, dengan `InkWell` di dalam `Card`.
+
+Tap card memanggil `context.push('/applications/${application.id}')`. Detail yang menampilkan data asli belum dibuat.
+
+**Kenapa pakai go_router, bukan `Navigator.push` bawaan?**
+`Navigator.push(context, MaterialPageRoute(...))` jalan, tapi ada dua kekurangan:
+- Halamannya tidak punya alamat, jadi deep link (misalnya dari notifikasi: `jobtrack://applications/1`) sulit dibuat.
+- Rute tersebar di setiap tombol.
+
+go_router memberi setiap halaman sebuah path (seperti URL) dan menyimpan semua rute di satu tempat. Package ini juga mendukung deep link dan redirect (misalnya "belum login → `/login`"), dan dikelola oleh tim Flutter.
+
+Perbandingan dengan yang sudah dikenal:
+- React Navigation: `navigation.navigate('Detail', { id })` ≈ `context.push('/applications/1')`.
+- Next.js: `app/applications/[id]` ≈ `GoRoute(path: 'applications/:id')`.
+
+**Bagaimana setup-nya?**
+1. Buat satu variabel global `final router = GoRouter(routes: [...])`.
+2. Ganti `MaterialApp(home: ...)` menjadi `MaterialApp.router(routerConfig: router)`.
+
+Dengan `MaterialApp.router`, router yang menentukan halaman mana yang tampil.
+
+**Kenapa `GoRouter` dibuat di luar `build()`?**
+Kalau dibuat di dalam `build()`, router baru dibuat setiap kali widget rebuild. Akibatnya posisi navigasi ter-reset, dan user terlempar kembali ke halaman awal.
+
+Konsekuensinya: karena router adalah variabel global yang dibuat sekali saat app mulai, perubahan pada router butuh **hot restart** (`R`), bukan hot reload.
+
+**Bagaimana mengambil parameter dari path?**
+Tulis path dengan `:nama`, misalnya `applications/:id`. Lalu di `builder`, ambil nilainya dengan `state.pathParameters['id']!`.
+
+Tanda `!` aman di sini, karena rute ini hanya cocok kalau `id` ada. Nilainya selalu `String`. Kalau butuh angka, `parse` sendiri.
+
+**Kenapa yang dikirim lewat URL hanya `id`, bukan seluruh object `JobApplication`?**
+URL harus cukup untuk membuka halaman dari nol. Saat app dibuka lewat deep link, tidak ada object yang bisa dioper, yang ada hanya teks `"1"`. Jadi halaman detail sendiri yang mengambil datanya berdasarkan `id`, misalnya lewat provider.
+
+go_router punya `extra:` untuk mengoper object, tapi isinya hilang saat dibuka lewat deep link. Jadi `extra:` sebaiknya tidak dipakai untuk data utama.
+
+**Apa beda `context.push` dan `context.go`? Apa yang terjadi saat back ditekan?**
+- **`push`:** menaruh halaman baru di atas tumpukan. Back kembali ke halaman **sebelumnya**.
+- **`go`:** membuang tumpukan lama dan menyusun tumpukan baru dari pohon rute. Back kembali ke **parent rute**, bukan ke halaman yang terakhir dilihat. Kalau rutenya top-level, tumpukannya hanya satu halaman: tidak ada tombol back, dan back Android menutup app.
+
+Contoh: dari `/settings`, `go('/applications/1')` menghasilkan tumpukan list → detail. Jadi back ke list, bukan ke settings. Kalau pakai `push`, tumpukannya settings → detail, dan back kembali ke settings.
+
+Kapan pakai yang mana:
+- **`go`:** setelah login (supaya back tidak kembali ke halaman login), pindah tab, deep link.
+- **`push`:** alur "masuk lalu kembali", misalnya list → detail.
+
+**Rute anak (bertingkat) vs rute sejajar: apa bedanya?**
+Rute anak ditulis di dalam `routes:` milik rute induknya, tanpa `/` di depan. Path-nya disambung ke induk: `/` + `applications/:id` = `/applications/:id`. Rute paling luar wajib diawali `/`.
+
+Kesalahan yang pernah terjadi: `'applications/:id'` (tanpa `/`) ditaruh sejajar dengan `/`. Hasilnya error "GoException: no routes for location: /applications/1", karena rute itu tidak punya induk untuk disambung.
+
+Rute detail juga bisa dibuat sejajar, dengan path `'/applications/:id'`. Untuk `push`, hasilnya sama saja. Tapi untuk `go` dan deep link, rute sejajar tidak punya tombol back. Karena itu, detail sebaiknya ditulis sebagai anak dari list.
+
+**Bagaimana tombol back muncul di halaman detail?**
+`AppBar` otomatis menampilkan tombol back kalau ada halaman di bawahnya dalam tumpukan. Halaman list adalah halaman paling bawah, jadi di sana tidak ada tombol back.
+
+**Kenapa `ApplicationCard` menerima `onTap`, bukan langsung memanggil `context.push`?**
+Supaya card tidak tahu apa-apa soal rute dan bisa dipakai ulang dengan aksi yang berbeda. Halaman yang memakainya yang menentukan apa yang terjadi saat di-tap. Sama dengan prop `onPress` di React Native.
+
+Tipenya `VoidCallback?`, yaitu fungsi tanpa parameter dan tanpa nilai kembali (seperti `() => void` di TS). Karena nullable, card tidak bisa di-tap kalau `onTap` tidak diisi.
+
+**Kenapa `Card` tidak punya `onTap`? Apa beda `InkWell` dan `GestureDetector`?**
+Flutter memakai *composition*: setiap widget punya satu tugas. `Card` hanya mengurus tampilan, jadi untuk tap perlu dibungkus widget lain:
+- **`InkWell`:** mendeteksi tap dan menampilkan efek ripple Material. Harus berada di dalam widget Material, misalnya `Card`.
+- **`GestureDetector`:** hanya mendeteksi gesture, tanpa efek visual.
+
+Ini sama seperti `View` di React Native yang tidak punya `onPress`, sehingga perlu dibungkus `Pressable`.
+
+Beberapa widget sudah punya tap bawaan: `ListTile` (`onTap`) dan tombol (`onPressed`). Supaya ripple ikut membulat sesuai sudut card, beri `Card` properti `clipBehavior: Clip.antiAlias`.
+
+**Kenapa `context.push` error "isn't defined"?**
+`push` dan `go` adalah *extension method* yang ditambahkan go_router ke `BuildContext`. File yang memakainya harus import `package:go_router/go_router.dart`.
