@@ -90,7 +90,100 @@ Judul dibungkus `Expanded` di dalam `Row`, lalu diberi `SizedBox(width: 8)`, lal
 
 ## Langkah 4: State management (Riverpod)
 
-Ditambahkan saat langkah ini dikerjakan.
+Yang dibangun: `ApplicationRepository` (interface) dan `FakeApplicationRepository` (mock, delay 2 detik). Lalu `applicationRepositoryProvider` (`Provider`) dan `applicationsProvider` (`FutureProvider`). Terakhir, `Homepage` jadi `ConsumerWidget` yang menampilkan loading, error, atau data lewat `.when`.
+
+Alurnya: `FakeApplicationRepository` → `applicationRepositoryProvider` → `applicationsProvider` → `Homepage`.
+
+**Apa itu repository pattern, dan kenapa dipakai?**
+Repository adalah satu class yang tugasnya hanya mengambil data. UI tidak tahu data itu datang dari mana: mock, API, atau database lokal. Ada tiga manfaatnya:
+1. Sumber data bisa ditukar (fake → API) tanpa mengubah UI.
+2. Mudah di-test, karena repository bisa diganti dengan versi palsu.
+3. Kode UI dan kode data terpisah dengan jelas.
+
+**Kenapa interface-nya di `domain/`, tapi implementasinya di `data/`?**
+Interface adalah kontrak: "app butuh fungsi `fetchApplications()`". Kontrak ini tidak peduli sumber datanya, jadi tempatnya di `domain`. Implementasi adalah detail cara mengambil data (mock, HTTP), jadi tempatnya di `data`.
+
+**Bagaimana membuat interface di Dart? Kenapa pakai `implements`, bukan `extends`?**
+Dart tidak punya keyword `interface` seperti TypeScript. Yang dipakai adalah `abstract class` dengan method tanpa isi, lalu class lain memakai `implements`.
+- `implements` artinya "ikut kontraknya saja". Semua method wajib ditulis ulang dengan `@override`.
+- `extends` artinya "mewarisi isinya juga", jadi method dari parent ikut terbawa.
+
+Untuk repository, yang kita mau hanya kontraknya, jadi pakai `implements`.
+
+**Kenapa repository fake memakai `Future.delayed`?**
+Supaya terasa seperti request jaringan sungguhan. Tanpa delay, data langsung ada dan state loading tidak pernah terlihat. Di app ini delay-nya 2 detik.
+
+**Kenapa pakai Riverpod? Apa bedanya dengan `provider` dan BLoC?**
+Riverpod dipakai untuk dua hal: state management dan dependency injection.
+- **Dibandingkan `provider`** (package lama, buatan author yang sama): Riverpod tidak butuh `BuildContext` untuk membaca provider. Error "provider tidak ditemukan" juga tidak bisa terjadi untuk provider yang belum dideklarasikan, karena provider adalah variabel global yang dicek oleh compiler.
+- **Dibandingkan BLoC:** boilerplate jauh lebih sedikit, karena tidak perlu class Event dan State terpisah. Untuk data async, `AsyncValue` sudah langsung menangani loading, error, dan data.
+
+**Apa itu `ProviderScope`, dan kenapa dipasang di `main()`?**
+`ProviderScope` adalah tempat Riverpod menyimpan nilai semua provider. Provider-nya sendiri hanya "resep". Nilainya baru dibuat dan disimpan di scope saat pertama kali dibaca.
+
+Scope dipasang paling atas, `runApp(const ProviderScope(child: MyApp()))`, karena dua alasan:
+1. Hanya widget **di bawah** scope yang bisa membaca provider.
+2. Kalau scope dipasang di dalam satu halaman, state-nya ikut hilang saat halaman itu ditutup.
+
+Mirip `QueryClientProvider` di root app React.
+
+**Apa beda `Provider` dan `FutureProvider`?**
+- `Provider<T>` memberi satu nilai biasa (sinkron). Cocok untuk object service seperti repository. Inilah bagian dependency injection-nya.
+- `FutureProvider<T>` menjalankan fungsi async, lalu membungkus hasilnya menjadi `AsyncValue<T>`. Mirip `useQuery` di TanStack Query.
+
+**Kenapa tipe provider-nya `Provider<ApplicationRepository>`, bukan `Provider<FakeApplicationRepository>`?**
+Supaya kode yang memakainya hanya tahu interface-nya, bukan class fake-nya. Ada dua manfaat:
+1. Saat Go API sudah jadi, cukup ganti satu baris `return FakeApplicationRepository()` menjadi `ApiApplicationRepository()`.
+2. Di test, provider bisa diganti dengan `ProviderScope(overrides: [applicationRepositoryProvider.overrideWithValue(RepoYangError())])`. Override ini butuh tipe provider yang berupa interface.
+
+**Apa beda `ref.watch` dan `ref.read`?**
+- `ref.watch` artinya "pantau provider ini". Kalau nilainya berubah, provider atau widget yang memantau ikut dihitung ulang. Pakai ini di dalam provider dan di dalam `build()`.
+- `ref.read` artinya "ambil nilainya sekali saja, tanpa memantau". Pakai ini hanya di event seperti `onPressed`.
+
+Mirip dependency array di `useMemo` atau `useEffect`, tapi dicatat otomatis.
+
+**Kalau repository tidak pernah berubah, kenapa tetap pakai `ref.watch`?**
+Sekarang memang tidak berubah, jadi hasil `watch` dan `read` sama. Tapi nanti repository akan butuh token JWT, misalnya `ref.watch(authTokenProvider)`.
+
+Saat user logout lalu login dengan akun lain, token berubah. Karena semuanya memakai `watch`, ini yang terjadi:
+1. Repository dibuat ulang dengan token baru.
+2. `applicationsProvider` ikut fetch ulang.
+3. List milik user baru yang tampil.
+
+Kalau memakai `read`, app tetap memakai repository lama dengan token lama. Akibatnya bisa tampil data user sebelumnya, atau request gagal.
+
+**Perlu `await` sebelum `return repository.fetchApplications()` di dalam `FutureProvider`?**
+Tidak perlu. `fetchApplications()` sudah mengembalikan `Future`, dan `Future` itu bisa langsung di-return. `async`/`await` baru dibutuhkan kalau kita perlu mengolah hasilnya dulu, misalnya mengurutkan list sebelum di-return.
+
+**Apa itu `ConsumerWidget`?**
+Versi `StatelessWidget` yang bisa membaca provider. Ada dua perubahan:
+- `extends StatelessWidget` → `extends ConsumerWidget`
+- `build(BuildContext context)` → `build(BuildContext context, WidgetRef ref)`
+
+Lewat `ref` itulah widget bisa memanggil `ref.watch(...)`. Kalau widget butuh state lokal sendiri (misalnya `initState`), pakai `ConsumerStatefulWidget`.
+
+**Apa itu `AsyncValue`, dan kenapa `.when` lebih aman daripada mengecek `isLoading`?**
+`AsyncValue` adalah "kotak" yang isinya selalu salah satu dari tiga: loading, error, atau data.
+
+`.when(loading:, error:, data:)` **mewajibkan** ketiganya ditangani. Kalau satu saja lupa, kode tidak bisa di-compile. Dengan pola `if (isLoading)` di TypeScript, lupa mengecek `error` tidak memunculkan peringatan apa pun.
+
+Hasil `.when` adalah sebuah widget, jadi ditaruh langsung di `child:`. Variabel list hanya tersedia di dalam callback `data: (applications) => ...`, karena hanya di situ data dijamin sudah ada.
+
+(`AsyncValue` juga sebuah sealed class, jadi bisa juga pakai `switch` dengan pattern `AsyncData(:final value)`.)
+
+**Bagaimana kalau fetch gagal?**
+Kalau repository melempar exception, `FutureProvider` berubah ke kondisi error, lalu `.when` menampilkan bagian `error:`. Di Riverpod 3, provider yang gagal otomatis di-retry dengan jeda yang makin lama (backoff). Untuk tombol "Coba lagi" manual, pakai `ref.invalidate(applicationsProvider)`, yang membuat provider fetch ulang.
+
+**Kenapa muncul "Bad state: No ProviderScope found", padahal `ProviderScope` sudah ada di `main()`?**
+Karena yang dipakai hot reload (`r`). Hot reload memuat kode baru dan menjalankan ulang `build()`, tapi **tidak** menjalankan ulang `main()`. Akibatnya, widget di root masih versi lama tanpa `ProviderScope`.
+
+Solusinya hot restart (`R`). Hot restart menjalankan app dari awal, termasuk `main()`.
+
+Pakai hot restart setiap kali mengubah:
+- `main()`
+- variabel global atau `static`
+- `initState()`
+- enum
 
 ## Langkah 5: Navigasi (go_router)
 
