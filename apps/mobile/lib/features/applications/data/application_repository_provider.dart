@@ -3,5 +3,5 @@ import 'package:jobtrack/features/applications/data/fake_application_repository.
 import 'package:jobtrack/features/applications/domain/application_repository.dart';
 
 final applicationRepositoryProvider = Provider<ApplicationRepository>((ref) {
-  return FakeApplicationRepository();
+  return const FakeApplicationRepository();
 });

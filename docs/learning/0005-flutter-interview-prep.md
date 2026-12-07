@@ -37,7 +37,103 @@ Lewat `ThemeData` di `MaterialApp`. Widget membacanya dengan `Theme.of(context)`
 
 ## Langkah 1: Model data (`JobApplication`)
 
-Ditambahkan saat langkah ini dikerjakan.
+Yang dibangun:
+- enum `ApplicationStatus` (`domain/application_status.dart`), dengan `label` dan `static fromJson`
+- class immutable `JobApplication` (`domain/job_application.dart`), dengan `factory JobApplication.fromJson`
+- mock data `data/mock_applications.dart` berisi 5 JSON map, dengan bentuk persis seperti `openapi.yaml`
+- `strict-casts: true` di `analysis_options.yaml`
+
+**Kenapa status dibuat sebagai `enum`, bukan `String`?**
+Karena nilainya tetap: wishlist, applied, ..., ghosted. Dengan `String`, salah ketik seperti `'intervewing'` tidak ketahuan sampai app jalan. Dengan `enum`:
+- compiler langsung menolak nilai yang tidak ada
+- autocomplete jalan
+- `switch` bisa dicek exhaustive (dipakai di `StatusBadge`)
+
+Mirip union type `'applied' | 'offer' | ...` di TypeScript.
+
+**Apa itu *enhanced enum*?**
+Sejak Dart 2.17, enum bisa punya field, constructor `const`, method, dan `static` method. Contohnya `ApplicationStatus` punya field `label` (`applied('Applied')`) dan `static fromJson`. Jadi data yang terkait status tersimpan di satu tempat, tanpa perlu `Map` terpisah.
+
+**Bagaimana mengubah string dari JSON menjadi enum?**
+```dart
+ApplicationStatus.values.firstWhere(
+  (status) => status.name == value,
+  orElse: () => ApplicationStatus.wishlist,
+)
+```
+- `values` adalah list semua nilai enum.
+- `name` adalah nama nilainya sebagai teks (`'applied'`).
+- `orElse` mencegah crash kalau server mengirim status baru yang belum dikenal app.
+
+Ada juga `ApplicationStatus.values.byName(value)`. Tapi `byName` melempar error kalau nilainya tidak dikenal.
+
+**Kenapa model dibuat immutable (semua field `final`, constructor `const`)?**
+Object yang tidak bisa diubah lebih mudah dipahami. Tidak ada kode lain yang diam-diam mengubah datanya. Ini juga cocok dengan Flutter dan Riverpod, yang mendeteksi perubahan dengan cara mengganti object, bukan mengubah isinya.
+
+Kalau butuh versi yang sedikit berbeda, buat object baru, biasanya lewat method `copyWith`. Sama seperti state di React yang tidak boleh di-mutate.
+
+**Apa itu `factory` constructor, dan kenapa `fromJson` memakainya?**
+Constructor biasa selalu membuat object baru dari parameternya. `factory` boleh menjalankan logika dulu sebelum mengembalikan object, misalnya membaca map, parse tanggal, dan mengubah string menjadi enum. Bisa juga mengembalikan object yang sudah ada (cache), atau sebuah subclass.
+
+`JobApplication.fromJson(json)` terbaca seperti constructor, dan itulah kebiasaan umum di Dart.
+
+**Apa beda `factory`, `static` method, method biasa, dan getter?**
+- **`factory`:** constructor dengan logika. Dipanggil seperti constructor (`JobApplication.fromJson(...)`) dan selalu mengembalikan tipe class itu.
+- **`static` method:** fungsi milik class, bukan milik object. Bisa mengembalikan tipe apa saja. Di enum, `fromJson` ditulis sebagai `static`, karena enum tidak bisa punya `factory` yang membuat nilai baru.
+- **Method biasa:** butuh object dulu, misalnya `application.toJson()`.
+- **Getter:** method tanpa parameter yang dibaca seperti field, misalnya `application.isActive`.
+
+**Kenapa `fromJson` menerima `Map<String, dynamic>`?**
+Hasil `jsonDecode` adalah map yang nilainya bisa berupa apa saja: teks, angka, `null`, list. `dynamic` artinya "tipenya belum diketahui saat compile". Karena itu setiap nilai harus diubah ke tipe yang benar secara eksplisit.
+
+**Apa beda *cast* (`as`) dan *convert* (`parse`)?**
+- **Cast (`json['id'] as String`):** hanya memberi tahu compiler "nilai ini memang `String`". Tidak ada perubahan data. Kalau ternyata bukan `String`, terjadi error saat runtime.
+- **Convert (`DateTime.parse(...)`):** benar-benar membuat nilai baru dari teks.
+
+Jadi untuk tanggal, prosesnya dua langkah: cast dulu ke `String`, lalu `parse`:
+```dart
+DateTime.parse(json['created_at'] as String)
+```
+
+**Bagaimana menangani field yang boleh `null`, misalnya `applied_at`?**
+Cast ke tipe nullable, `as String?`. Lalu cek `null` **sebelum** `parse`:
+```dart
+appliedAt: rawAppliedAt == null ? null : DateTime.parse(rawAppliedAt)
+```
+`DateTime.parse(null)` tidak bisa dipanggil. Null safety memaksa kita menangani kasus ini.
+
+Tipe field-nya `DateTime?`, sesuai `openapi.yaml`, karena status wishlist memang belum punya tanggal melamar.
+
+**Apa fungsi `strict-casts: true`?**
+Tanpa opsi ini, Dart diam-diam membolehkan nilai `dynamic` dipakai sebagai tipe apa pun. Contohnya `String id = json['id'];` lolos compile, padahal bisa crash saat runtime.
+
+Dengan `strict-casts: true`, analyzer memaksa kita menulis `as String`. Semua konversi jadi terlihat jelas di kode.
+
+**Kenapa tidak pakai `json_serializable` atau `freezed`?**
+Untuk belajar, menulis `fromJson` sendiri membuat kita paham apa yang terjadi. Di project nyata dengan banyak model, package itu biasanya dipakai, karena otomatis membuat:
+- `fromJson` / `toJson` (`json_serializable`)
+- `copyWith`, `==`, `hashCode`, dan sealed union (`freezed`)
+
+Hasilnya lebih sedikit kode manual dan lebih sedikit salah ketik nama field.
+
+**Bagaimana dua object `JobApplication` dibandingkan dengan `==`?**
+Secara default, `==` membandingkan *identitas*: apakah keduanya object yang sama di memori. Dua object yang isinya sama tetap dianggap berbeda.
+
+Kalau butuh perbandingan berdasarkan isi, override `==` dan `hashCode` (atau pakai `freezed` / `equatable`). Model kita belum butuh itu.
+
+**Kenapa foldernya `features/applications/{domain,data,presentation}`?**
+Ini struktur *feature-first*: semua kode satu fitur dikumpulkan di satu folder, lalu dibagi per lapisan.
+- **`domain`:** model, enum, dan interface repository. Dart murni, tanpa Flutter.
+- **`data`:** dari mana data diambil (mock, API).
+- **`presentation`:** widget dan provider untuk UI.
+
+Hasilnya, fitur mudah dicari, dan setiap lapisan bisa diganti atau di-test tanpa menyentuh lapisan lain.
+
+**Kenapa mock data ditulis sebagai JSON map, bukan langsung sebagai object `JobApplication`?**
+Supaya mock melewati `fromJson` yang sama dengan data dari API nanti. Kesalahan parsing (nama key, tipe, `null`) sudah ketahuan sekarang, sebelum Go API ada. Bentuk map-nya mengikuti `openapi.yaml` persis, termasuk key `snake_case` dan field yang `null`.
+
+**Apa itu *tear-off* di `_mockJson.map(JobApplication.fromJson)`?**
+Fungsi atau constructor yang dioper tanpa dipanggil (tanpa `()`). `map(JobApplication.fromJson)` sama dengan `map((json) => JobApplication.fromJson(json))`, hanya lebih ringkas. Lalu `.toList()` mengubah hasil `map` (sebuah `Iterable` yang lazy) menjadi `List`.
 
 ## Langkah 2: List (`ListView.builder`)
 
@@ -264,3 +360,62 @@ Beberapa widget sudah punya tap bawaan: `ListTile` (`onTap`) dan tombol (`onPres
 
 **Kenapa `context.push` error "isn't defined"?**
 `push` dan `go` adalah *extension method* yang ditambahkan go_router ke `BuildContext`. File yang memakainya harus import `package:go_router/go_router.dart`.
+
+### Langkah 5d: Halaman detail dengan data asli
+
+Yang dibangun:
+- **Repository:** method baru `fetchApplication(id)` di `ApplicationRepository`, dan `ApplicationNotFoundException` kalau id tidak ada.
+- **Provider:** `applicationDetailProvider`, sebuah `FutureProvider.autoDispose.family`.
+- **Halaman:** `ApplicationDetailPage` sekarang `ConsumerWidget` dengan `.when`, dan menampilkan judul, perusahaan, badge, lokasi, tanggal melamar, link, deskripsi, dan catatan. Field yang kosong ditulis "Belum diisi".
+- **Test pertama di project:** unit test untuk repository dan widget test untuk halaman detail.
+
+**Bagaimana halaman detail mendapat datanya?**
+Dari `id` di URL. Halaman memanggil `ref.watch(applicationDetailProvider(id))`, provider memanggil `repository.fetchApplication(id)`, lalu `.when` menampilkan loading, error, atau data.
+
+Ini sama dengan endpoint `GET /applications/{application_id}` di `openapi.yaml`. Jadi saat Go API ada, hanya repository yang berubah.
+
+**Apa itu `.family`?**
+Provider yang menerima parameter. `applicationDetailProvider('1')` dan `applicationDetailProvider('3')` adalah dua provider terpisah, masing-masing dengan hasil dan status loading sendiri.
+
+Mirip `queryKey: ['application', id]` di TanStack Query.
+
+**Apa itu `.autoDispose`?**
+Hasil provider dibuang otomatis saat tidak ada lagi widget yang memakainya, misalnya saat halaman detail ditutup. Tanpa ini, setiap detail yang pernah dibuka tetap tersimpan di memori.
+
+Untuk provider dengan parameter (`family`), `autoDispose` hampir selalu dipakai, karena jumlah id bisa banyak.
+
+**Kenapa retry dimatikan khusus untuk "tidak ditemukan"?**
+Riverpod 3 otomatis mencoba ulang provider yang gagal. Untuk error jaringan, ini bagus. Tapi id yang tidak ada tidak akan pernah ditemukan, berapa kali pun dicoba. Jadi provider diberi `retry:` yang mengembalikan `null` (artinya "jangan coba lagi") untuk `ApplicationNotFoundException`, dan memakai aturan bawaan untuk error lain.
+
+**Kenapa membuat class exception sendiri, bukan `throw Exception('...')`?**
+Supaya kode lain bisa mengenali jenis errornya:
+- provider memakainya untuk memutuskan retry
+- test memakai `throwsA(isA<ApplicationNotFoundException>())`
+
+Class ini memakai `implements Exception`, bukan `Error`. Di Dart, `Exception` berarti kegagalan yang wajar dan bisa ditangani, sedangkan `Error` berarti bug di kode.
+
+**Kenapa `StatusBadge` dibungkus `Align` di halaman detail?**
+`ListView` memaksa setiap child selebar layar. Tanpa `Align`, badge melebar memenuhi satu baris. `Align(alignment: Alignment.centerLeft)` memberi badge kebebasan memilih lebarnya sendiri, lalu menaruhnya di kiri.
+
+Ini contoh aturan "constraints go down": parent menentukan batas ukuran child.
+
+**Kenapa halaman dipecah menjadi `_DetailBody` dan `_DetailRow`?**
+Supaya `build` tetap pendek dan mudah dibaca, dan supaya tampilan label + nilai tidak ditulis berulang lima kali. Tanda `_` membuat widget itu privat untuk file ini saja.
+
+Memecah menjadi class widget (bukan method yang mengembalikan widget) juga memungkinkan Flutter melewati rebuild bagian yang tidak berubah.
+
+**Bagaimana halaman yang memakai Riverpod di-test?**
+Bungkus halaman dengan `ProviderScope(overrides: [...])`, lalu ganti repository dengan versi yang cocok untuk test. Di sini dipakai `FakeApplicationRepository(delay: Duration.zero)`, supaya test tidak menunggu 2 detik.
+
+Langkah test-nya:
+1. `tester.pumpWidget(...)` lalu cek spinner muncul.
+2. `tester.pumpAndSettle()`, yaitu tunggu sampai tidak ada animasi atau `Future` yang tersisa.
+3. Cek teks dengan `find.text(...)`.
+
+Ini manfaat nyata dari tipe provider yang berupa interface dan delay yang bisa diatur dari constructor.
+
+**Apa beda unit test dan widget test?**
+- **Unit test (`test`):** menguji satu fungsi atau class tanpa UI. Contohnya `fetchApplication('3')` mengembalikan id 3.
+- **Widget test (`testWidgets`):** merender widget di lingkungan test, tanpa emulator, lalu memeriksa apa yang tampil.
+
+Ada juga *integration test*, yang menjalankan app sungguhan di device. Itu belum dipakai di sini.

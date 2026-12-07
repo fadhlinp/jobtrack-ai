@@ -9,10 +9,10 @@ const List<Map<String, dynamic>> _mockJson = [
     'status': 'interviewing',
     'created_at': '2026-12-05T10:00:00Z',
     'updated_at': '2026-12-05T11:00:00Z',
-    'job_description': null,
-    'notes': null,
+    'job_description': 'Build and maintain our Flutter app. Riverpod and go_router experience is a plus.',
+    'notes': 'Interview Monday 17:00. Review Riverpod and go_router.',
     'applied_at': '2026-12-05',
-    'job_url': null,
+    'job_url': 'https://example.com/jobs/flutter-developer',
   },
   {
     'id': '2',
