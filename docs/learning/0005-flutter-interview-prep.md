@@ -8,6 +8,39 @@ Jawaban dibuat singkat, cukup untuk diucapkan dalam 30 detik.
 **Apa beda `StatelessWidget` dan `StatefulWidget`?**
 `StatelessWidget` tidak punya data yang berubah: tampilannya hanya bergantung pada constructor parameter. `StatefulWidget` punya `State` object yang bisa berubah, dan `setState` memicu `build` ulang. Kartu kita stateless karena hanya menampilkan data.
 
+**Seperti apa contoh `StatefulWidget` yang paling sederhana?**
+Counter: tap tombol, angkanya naik.
+```dart
+class Counter extends StatefulWidget {
+  const Counter({super.key});
+
+  @override
+  State<Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<Counter> {
+  int _count = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton(
+      onPressed: () => setState(() => _count++),
+      child: Text('Count: $_count'),
+    );
+  }
+}
+```
+- **Dua class:** widget-nya hanya konfigurasi, sedangkan `State` menyimpan data yang berubah. Flutter sering membuat ulang widget, tapi object `State` tetap hidup, jadi `_count` tidak hilang.
+- **`setState`:** tanpa `setState`, angkanya berubah di memori tapi layar tidak ter-update.
+
+Padanannya di React: `useState(0)` ≈ field `_count`, dan `setCount(...)` ≈ `setState(...)`.
+
+**Apa itu `initState` dan `dispose`?**
+- **`initState`:** dipanggil sekali saat widget pertama kali muncul. Mirip `useEffect(() => {...}, [])`.
+- **`dispose`:** dipanggil saat widget dibuang. Tempat menutup controller, timer, dan stream, mirip fungsi cleanup di `useEffect`.
+
+Pakai `StatefulWidget` untuk state **lokal** satu widget, misalnya isi `TextField`, tab yang aktif, atau animasi. Pakai Riverpod untuk data yang dipakai banyak widget atau berasal dari API.
+
 **Apa itu `BuildContext`?**
 Posisi widget di dalam widget tree. Dipakai untuk mencari sesuatu di atasnya, misalnya `Theme.of(context)` mencari `Theme` terdekat ke atas.
 

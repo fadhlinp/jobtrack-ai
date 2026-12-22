@@ -14,3 +14,4 @@ Keputusan desain yang resmi ada di [`../decisions/`](../decisions/). Folder ini 
 | 0004 | [Widget pertama di Flutter](0004-flutter-application-card.md) | `ApplicationCard`: constructor, `build`, theme, `Row`/`Column`/`Expanded`, `copyWith`, `const`, `MainAxisSize`, main/cross axis, `fromSeed`, `textTheme` + `copyWith`, `const` vs runtime, warna hex, `SafeArea` |
 | 0005 | [Persiapan interview Flutter](0005-flutter-interview-prep.md) | Pertanyaan dan jawaban interview per langkah membangun app |
 | 0006 | [Git: squash merge, rebase, dan merge dari main](0006-git-squash-merge.md) | Kenapa `-d` ditolak, branch dari branch yang di-squash, merge vs rebase, `--force-with-lease` |
+| 0007 | [Build dan rilis app Flutter](0007-flutter-build-dan-rilis.md) | APK vs AAB, signing, build iOS, biaya store, nomor versi, izin `INTERNET`, `--dart-define` vs `.env`, konfigurasi mobile tidak rahasia |

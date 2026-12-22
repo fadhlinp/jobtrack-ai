@@ -40,6 +40,19 @@ is low priority (I already know React/Next.js).
 - Current progress/next step is not kept here: it lives in the work-position memory
   (loaded via `CLAUDE.local.md`). `/merged` updates it.
 
+## Design docs (tech-lead practice)
+- Every **big feature** starts with a design doc in `docs/design/` (Bahasa Indonesia,
+  from `docs/design/0000-template.md`) before any code. Big = more than one PR, or it
+  changes `openapi.yaml` or the DB schema, or touches more than one app, or adds a new
+  dependency or architecture piece. Small fixes and single-widget steps don't need one.
+- I write the draft myself. Review it like a senior engineer / tech lead: ask questions,
+  point out risks, missing alternatives, unclear scope and estimates. Don't rewrite it
+  unless I ask.
+- The doc's task list (one small PR per task, with estimates) becomes the build plan.
+  After the feature ships, compare estimates with reality in the doc.
+- A lasting choice made in a design doc (e.g. a library or pattern) gets its own ADR in
+  `docs/decisions/`.
+
 ## How to work with me
 - Role prompts: see @docs/claude/roles.md. Use Role A in apps/mobile, Role B in apps/api, Role C in apps/web.
 - In `apps/api` and `apps/mobile`: explain the approach and WHY before writing code.
